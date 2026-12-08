@@ -1,88 +1,137 @@
-"""Rebuild README.md (the repository's front page) from paper/PAPER.md so that it reads like page 1 of the PDF.
+"""Rebuild README.md (the repository's front page) from paper/PAPER.md so that it reads like the PDF's first page.
 
-    python3 tools/make_readme.py        (run from the repository root; run it after every edit to paper/PAPER.md)
+    python3 tools/make_readme.py        (run from anywhere; run it after every change to paper/PAPER.md)
 
-Front page = title, subtitle, byline, AI note, the whole Abstract with its bullets, then links, contents and how to cite.
-The long version-history line of the byline is folded away (it is still in the paper itself)."""
-import re, pathlib
+The front page, top to bottom:
+  1. the banner (paper/figures/banner.webp: the PDF's own title block, cut from page 1) and the byline;
+  2. the abstract as the paper opens it: the first paragraph and the core bullets;
+  3. the paper in pictures: a few of its figures with their captions;
+  4. how to read it (page 1 of the PDF as a picture, linking to the PDF);
+  5. folded away: what each version added, the list of disclosures, the version history;
+  6. how to cite, licence.
+Disclosures stay folded so they never take over the page. Never edit README.md by hand.
+
+To remake the banner and page-1 picture after a new PDF:
+    pdftoppm -r 200 -png -f 1 -l 1 paper/SOLID_evidence_vX.YY.pdf /tmp/p1     then crop the title block
+(see the paper skill)."""
+import pathlib
+import re
+
 root = pathlib.Path(__file__).resolve().parent.parent
-src = (root / "paper" / "PAPER.md").read_text(encoding="utf-8")
+paper = root / "paper"
+src = (paper / "PAPER.md").read_text(encoding="utf-8")
+
+# --- header ---------------------------------------------------------------------------------
 head, rest = src.split("\n## Abstract", 1)
-abstract = rest.split("\n---", 1)[0]
-title = re.search(r"^# (.*)$", head, re.M).group(1)
-title = re.sub(r"</?u>|\*\*", "", title)
 sub = re.search(r"^### (.*)$", head, re.M).group(1)
-lines = [l for l in head.splitlines() if l.strip() and not l.startswith("#")]
-by = lines[0]
-first = lines[1]
-repos = lines[2]
-ai = " ".join(l for l in lines[3:] if l.strip() != "---").strip().strip("*")
-ver = re.search(r"document version (\d+\.\d+) \(([^:]*):", repos)
-version, vdate = ver.group(1), ver.group(2).strip()
-repos_short = repos.split(" · document version")[0]
-history = "document version" + repos.split(" · document version", 1)[1]
+version, vdate = re.search(r"\*\*Version (\d+\.\d+)\*\* · ([^·\n]+)", head).groups()
+vdate = vdate.strip()
+ai = re.search(r"^\*Written with AI.*?\*$", head, re.M | re.S).group(0).replace("\n", " ").strip("*")
+pdf = sorted(paper.glob("SOLID_evidence_v*.pdf"), key=lambda p: [int(x) for x in re.findall(r"\d+", p.stem)])[-1].name
+
+# --- abstract -------------------------------------------------------------------------------
+abstract = rest.split("\n---", 1)[0].strip()
+intro, after = abstract.split("\n\n", 1)
+body, _, tail = after.partition("\n\nIt also gathers")
+bullets = re.split(r"\n(?=- )", body.strip())
+closing = (("It also gathers" + tail).replace("in the same folder", "in [paper/notes](paper/notes/)")) if tail else ""
+core = [b for b in bullets if not b.startswith("- (version")]
+added = [b for b in bullets if b.startswith("- (version")]
+added.sort(key=lambda b: [int(x) for x in re.match(r"- \(version (\d+)\.(\d+)", b).groups()], reverse=True)
+
+# --- pictures: (file in paper/figures, short caption) ---------------------------------------------
+alts = dict((pathlib.Path(p).name, a) for a, p in re.findall(r"!\[([^\]]*)\]\(([^)]+)\)", src))
+PICKS = [
+    ("fig-pipeline.png", "Figure 1. The method on one page: read the mesh, route it, three kinds of work, sew and check."),
+    ("where-the-time-goes.webp", "Where the 41 minutes went before this work: 67 % in one fallback, and almost every face a single triangle."),
+    ("parts-before-after.webp", "Three parts: the input mesh, the Classic engine and the Staged engine."),
+    ("ghost-before-after.webp", "The ghost test model: organic shapes as smooth patches."),
+    ("witness-and-loft.jpg", "A block with a hole: the hole wall as many strips, then as one true cylinder (D39)."),
+    ("d43-cones.png", "Cones recognised from bands of facets: faces per part before and after (D43)."),
+]
+pics = [(f, c) for f, c in PICKS if (paper / "figures" / f).exists() and f in alts]
+cells = [f'<td width="50%" align="center" valign="top"><img src="paper/figures/{f}" alt="{alts[f]}" width="100%"><br><sub>{c}</sub></td>'
+         for f, c in pics]
+rows = "\n".join("<tr>\n" + "\n".join(cells[i:i + 2]) + "\n</tr>" for i in range(0, len(cells), 2))
+
+# --- disclosures and history ------------------------------------------------------------------
 disc = re.findall(r"^### (D\d+)\. (.*)$", src, re.M)
-toc = "\n".join(f"- **{d}** {re.sub(r' \(0\.\d.*$', '', t)}" for d, t in disc)
-pdf = sorted((root / "paper").glob("SOLID_evidence_v*.pdf"))[-1].name
+toc = "\n".join(f"- **{d}.** {re.sub(r' [(](?:[0-9]|paper version|idea).*$', '', t)}" for d, t in disc)
+hist = src.split("\n## 8. Version history", 1)[1].split("\n---", 1)[0].strip() if "## 8. Version history" in src else ""
+
+NL = "\n"
 out = f"""<!-- Generated by tools/make_readme.py from paper/PAPER.md. Edit the paper, then re-run it. -->
 
-<div align="center">
+<p align="center"><a href="paper/{pdf}"><img src="paper/figures/banner.webp" alt="SOLID evidence: {sub}" width="100%"></a></p>
 
-# SOLID evidence
+<p align="center">
+<b>Matthew Armstrong</b> (<a href="https://github.com/The-Dorkknight">github.com/The-Dorkknight</a>) · United Kingdom<br>
+First published 23 October 2026 · <b>version {version}</b>, {vdate} · {len(disc)} disclosures<br>
+Describes <a href="https://github.com/The-Dorkknight/twoo-step-cad-toolbox">Twoo STEP CAD Toolbox</a> and its frozen predecessor <a href="https://github.com/The-Dorkknight/stl2step">EVERYTHING to solid (STL2STEP)</a>
+</p>
 
-### *{sub}*
+<p align="center"><a href="paper/{pdf}"><b>📄 Read the PDF</b></a> &nbsp;·&nbsp; <a href="paper/PAPER.md"><b>Read it as a page</b></a> &nbsp;·&nbsp; <a href="paper/notes/"><b>The research notes</b></a></p>
 
-</div>
-
-<div align="center">
-
-{by.replace('<br>','  ')}
-{first.replace('<br>','  ')}
-{repos_short}
-
-**Version {version}** · {vdate}
-
-*{ai}*
-
-[**Read the PDF**](paper/{pdf}) · [**Read it as a page**](paper/PAPER.md) · [**The research notes**](paper/notes/)
-
-</div>
-
+<p align="center"><i>{ai}</i></p>
 
 ---
 
 ## Abstract
-{abstract}
-<details><summary>Version history of this paper</summary>
 
-{history}
+{intro}
+
+{NL.join(core)}
+
+{closing}
+
+<details><summary><b>What each version added</b> (the rest of the abstract's list, newest first)</summary>
+
+{NL.join(added)}
 
 </details>
 
----
+## The paper in pictures
 
-## The disclosures
-
-{toc}
+<table>
+{rows}
+</table>
 
 ## Read it
 
-- [The paper as a PDF](paper/{pdf}): the original, with pictures
-- [The paper as a page](paper/PAPER.md): the same text, readable here
-- [The research notes](paper/notes/): every measurement behind the paper, one note per subject
-- Figures: [paper/figures/](paper/figures/)
+<table><tr>
+<td width="34%" valign="top"><a href="paper/{pdf}"><img src="paper/figures/page-1.webp" alt="Page 1 of the PDF" width="100%"></a></td>
+<td valign="top">
+
+- **[The PDF](paper/{pdf})**: the original, {vdate}, with every figure and screenshot.
+- **[The paper as a page](paper/PAPER.md)**: the same text, readable on GitHub.
+- **[The research notes](paper/notes/)**: every measurement behind the paper, one note per subject.
+- **[The figures](paper/figures/)**.
+
+Sections: 0 why this paper exists · 1 background in five minutes · 2 prior art (what is *not* claimed) · 3 the disclosures · 4 the free research · 5 field report · 6 what is not done or not tested · 7 how to cite · 8 version history.
+
+</td></tr></table>
+
+<details><summary><b>The {len(disc)} disclosures</b> (section 3 of the paper)</summary>
+
+{toc}
+
+</details>
+
+<details><summary><b>Version history</b></summary>
+
+{hist}
+
+</details>
 
 ## How to cite
 
-Armstrong, M. (2026). *{sub.split(',')[0] if False else 'SOLID evidence: ' + sub[0].lower() + sub[1:]}* Version {version}, {vdate}. First published as version 1.0, 23 October 2026. https://github.com/The-Dorkknight/solid-evidence
+Armstrong, M. (2026). *SOLID evidence: {sub[0].lower() + sub[1:]}.* Version {version}, {vdate}. First published as version 1.0, 23 October 2026. <https://github.com/The-Dorkknight/solid-evidence>
 
 GitHub's "Cite this repository" button reads [CITATION.cff](CITATION.cff); Zenodo archives each release from [.zenodo.json](.zenodo.json).
 
 ## Licence
 
-Text and figures: [CC BY-SA 4.0](LICENSE.md). The software the paper describes has its own licence in its own repository.
-
-*Not legal advice.*
+Text and figures: [CC BY-SA 4.0](LICENSE.md). The software the paper describes has its own licence in its own repository. *Not legal advice.*
 """
-(root / "README.md").write_text(out, encoding="utf-8")
-print("README.md written, version", version)
+(root / "README.md").write_text(re.sub(r"\n{3,}", "\n\n", out), encoding="utf-8")
+print(f"README.md written: version {version}, {len(pics)} pictures, {len(core)} core + {len(added)} folded bullets, {len(disc)} disclosures")
