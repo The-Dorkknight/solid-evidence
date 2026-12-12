@@ -1,4 +1,4 @@
-# GitHub reads this file to show "Cite this repository".
+# Made by Repo Pegboard. GitHub reads this file to show "Cite this repository".
 cff-version: 1.2.0
 message: "If you use this work, please cite the paper below."
 title: "solid-evidence"
@@ -6,7 +6,6 @@ authors:
   - family-names: "Armstrong"
     given-names: "Matthew"
 repository-code: "https://github.com/The-Dorkknight/solid-evidence"
-license: CC-BY-SA-4.0
 preferred-citation:
   type: report
   title: "SOLID evidence: A defensive publication of how EVERYTHING to solid (formerly STL2STEP) turns triangle meshes into CAD solids, with all the free research behind it"

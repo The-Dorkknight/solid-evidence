@@ -214,6 +214,16 @@ Armstrong, M. (2026). *SOLID evidence: a defensive publication of how EVERYTHING
 
 GitHub's "Cite this repository" button reads [CITATION.cff](CITATION.cff); Zenodo archives each release from [.zenodo.json](.zenodo.json).
 
+## Research paper
+
+**[SOLID evidence: A defensive publication of how EVERYTHING to solid (formerly STL2STEP) turns triangle meshes into CAD solids, with all the free research behind it](paper/PAPER.md)** (version 1.30, first published 8 December 2026) · [PDF](paper/SOLID_evidence_v1.30.pdf)
+
+EVERYTHING to solid is a free (non-commercial), offline program that turns an STL mesh, which is a bag of triangles, into a STEP solid, which is the kind of file a CAD program can edit: true planes, cylinders, spheres, surfaces of revolution and smooth NURBS patches, closed into one watertight body. This paper puts every method the program uses, with its parameters and its variants, into the…
+
+The paper's text and figures: [CC BY-SA 4.0](paper/LICENSE.md)
+
+**How to cite:** Armstrong, M. (2026). *SOLID evidence: A defensive publication of how EVERYTHING to solid (formerly STL2STEP) turns triangle meshes into CAD solids, with all the free research behind it.* Version 1.30, 8 December 2026.
+
 ## Licence
 
 Text and figures: [CC BY-SA 4.0](LICENSE.md). The software the paper describes has its own licence in its own repository. *Not legal advice.*
